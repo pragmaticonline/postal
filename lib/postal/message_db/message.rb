@@ -425,6 +425,14 @@ module Postal
         if domain
           dkim = DKIMHeader.new(domain, raw_message)
           headers << dkim.dkim_header
+
+          if Postal::Config.postal.use_platform_dkim_signature? && Postal::Config.postal.platform_dkim_domain
+            platform_domain = Domain.find_by(name: Postal::Config.postal.platform_dkim_domain)
+            if platform_domain && platform_domain.dkim_status == "OK"
+              platform_dkim = DKIMHeader.new(platform_domain, raw_message)
+              headers << platform_dkim.dkim_header
+            end
+          end
         end
         headers << "X-Postal-MsgID: #{token}"
         append_headers(*headers)
@@ -465,6 +473,9 @@ module Postal
       #
       def bounce!(bounce_message)
         create_delivery("Bounced", details: "We've received a bounce message for this e-mail. See <msg:#{bounce_message.id}> for details.")
+        if server && server.message_db.suppression_list.add(:recipient, rcpt_to, reason: "bounced")
+          Postal.logger.info "Added #{rcpt_to} to suppression list because of bounce"
+        end
 
         WebhookRequest.trigger(server, "MessageBounced", {
           original_message: webhook_hash,

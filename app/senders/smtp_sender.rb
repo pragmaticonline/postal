@@ -40,17 +40,21 @@ class SMTPSender < BaseSender
   def send_message(message)
     # If we don't have a current endpoint than we should raise an error.
     if @current_endpoint.nil?
-      return create_result("SoftFail") do |r|
-        r.retry = true
-        r.details = "No SMTP servers were available for #{@domain}."
-        if @endpoints.empty?
-          r.details += " No hosts to try."
-        else
+      if @endpoints.empty?
+        return create_result("HardFail") do |r|
+          r.details = "No SMTP servers were available for #{@domain}. No hosts to try."
+          r.output = @connection_errors.join(", ")
+          r.connect_error = true
+        end
+      else
+        return create_result("SoftFail") do |r|
+          r.retry = true
+          r.details = "No SMTP servers were available for #{@domain}."
           hostnames = @endpoints.map { |e| e.server.hostname }.uniq
           r.details += " Tried #{hostnames.to_sentence}."
+          r.output = @connection_errors.join(", ")
+          r.connect_error = true
         end
-        r.output = @connection_errors.join(", ")
-        r.connect_error = true
       end
     end
 
@@ -100,13 +104,7 @@ class SMTPSender < BaseSender
     create_result("SoftFail", start_time) do |r|
       r.details = "Temporary SMTP delivery error when sending to #{@current_endpoint}"
       r.output = e.message
-      if e.message =~ /(\d+) seconds/
-        r.retry = ::Regexp.last_match(1).to_i + 10
-      elsif e.message =~ /(\d+) minutes/
-        r.retry = (::Regexp.last_match(1).to_i * 60) + 10
-      else
-        r.retry = true
-      end
+      r.retry = true
     end
   rescue Net::SMTPFatalError => e
     logger.error "#{e.class}: #{e.message}"

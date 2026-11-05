@@ -41,7 +41,7 @@ module HasLocking
   end
 
   def calculate_retry_time(attempts, initial_period)
-    (1.3**attempts) * initial_period
+    (3.0**(attempts + 1)) * initial_period
   end
 
 end

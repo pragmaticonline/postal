@@ -155,7 +155,7 @@ module MessageDequeuer
                                                                     timestamp: { greater_than: 24.hours.ago.to_f }
                                                                   },
                                                                   count: true)
-      return if recent_hard_fails < 1
+      return if recent_hard_fails < 0
 
       added = queued_message.server.message_db.suppression_list.add(:recipient, queued_message.message.rcpt_to,
                                                                     reason: "too many hard fails")
