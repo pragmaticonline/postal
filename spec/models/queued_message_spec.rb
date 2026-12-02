@@ -55,11 +55,12 @@ RSpec.describe QueuedMessage do
   end
 
   describe ".with_stale_lock" do
-    it "returns messages where lock time is less than the configured number of stale days" do
-      allow(Postal::Config.postal).to receive(:queued_message_lock_stale_days).and_return(2)
-      message1 = create(:queued_message, locked_at: 3.days.ago, locked_by: "test")
-      message2 = create(:queued_message, locked_at: 2.days.ago, locked_by: "test")
-      create(:queued_message, locked_at: 1.days.ago, locked_by: "test")
+    # Custom (mail-hel01): stale threshold is hardcoded to 5 minutes, ignoring
+    # the upstream queued_message_lock_stale_days config.
+    it "returns messages locked more than 5 minutes ago" do
+      message1 = create(:queued_message, locked_at: 10.minutes.ago, locked_by: "test")
+      message2 = create(:queued_message, locked_at: 6.minutes.ago, locked_by: "test")
+      create(:queued_message, locked_at: 4.minutes.ago, locked_by: "test")
       create(:queued_message)
       expect(described_class.with_stale_lock.order(:id)).to eq [message1, message2]
     end

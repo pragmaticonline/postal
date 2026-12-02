@@ -226,16 +226,34 @@ RSpec.describe SMTPSender do
     end
 
     context "when there is no current endpoint to use" do
-      it "returns a SoftFail" do
+      # Custom (mail-hel01): with no hosts to try this is a HardFail, not a
+      # retryable SoftFail.
+      it "returns a HardFail when there are no hosts to try" do
         result = sender.send_message(message)
         expect(result).to be_a SendResult
         expect(result).to have_attributes(
-          type: "SoftFail",
-          retry: true,
+          type: "HardFail",
           output: "",
           details: /No SMTP servers were available for example.com. No hosts to try./,
           connect_error: true
         )
+        expect(result.retry).to be_nil
+      end
+
+      context "when endpoints were tried but none could be connected to" do
+        let(:dns_result) { ["1.2.3.4"] }
+        let(:smtp_start_error) { proc { Errno::ECONNREFUSED } }
+
+        it "returns a retryable SoftFail listing the hosts tried" do
+          result = sender.send_message(message)
+          expect(result).to be_a SendResult
+          expect(result).to have_attributes(
+            type: "SoftFail",
+            retry: true,
+            details: /No SMTP servers were available for example.com. Tried mx1.example.com./,
+            connect_error: true
+          )
+        end
       end
     end
 
@@ -362,15 +380,17 @@ RSpec.describe SMTPSender do
         end
       end
 
+      # Custom (mail-hel01): the remote's suggested retry delay is ignored;
+      # retry is always the boolean true (default backoff applies).
       context "when the SMTP server returns an error if a retry time in seconds" do
         let(:smtp_send_message_error) { proc { Net::SMTPServerBusy.new("Try again in 30 seconds") } }
 
-        it "returns a SoftFail with the retry time from the error" do
+        it "returns a SoftFail ignoring the suggested retry time" do
           result = sender.send_message(message)
           expect(result).to be_a SendResult
           expect(result).to have_attributes(
             type: "SoftFail",
-            retry: 40
+            retry: true
           )
         end
       end
@@ -378,12 +398,12 @@ RSpec.describe SMTPSender do
       context "when the SMTP server returns an error if a retry time in minutes" do
         let(:smtp_send_message_error) { proc { Net::SMTPServerBusy.new("Try again in 5 minutes") } }
 
-        it "returns a SoftFail with the retry time from the error" do
+        it "returns a SoftFail ignoring the suggested retry time" do
           result = sender.send_message(message)
           expect(result).to be_a SendResult
           expect(result).to have_attributes(
             type: "SoftFail",
-            retry: 310
+            retry: true
           )
         end
       end
