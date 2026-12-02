@@ -405,9 +405,16 @@ module MessageDequeuer
         end
 
         context "when the recipient has got no hard fails in the last 24 hours" do
-          it "does not add to the suppression list" do
+          # Custom (mail-hel01): threshold check is `recent_hard_fails < 0`,
+          # so a recipient is suppressed on their first hard fail.
+          it "adds to the suppression list on the first hard fail" do
             processor.process
-            expect(server.message_db.suppression_list.all_with_pagination(1)[:total]).to eq 0
+            entry = server.message_db.suppression_list.get(:recipient, message.rcpt_to)
+            expect(entry).to match hash_including(
+              "address" => message.rcpt_to,
+              "type" => "recipient",
+              "reason" => "too many hard fails"
+            )
           end
         end
 
