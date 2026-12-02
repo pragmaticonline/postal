@@ -40,8 +40,12 @@ module HasLocking
     update_columns(locked_by: nil, locked_at: nil, retry_after: Time.now + retry_time, attempts: attempts + 1)
   end
 
+  # Cap the result: the uncapped 3x curve overflows MariaDB's datetime
+  # range at high attempt counts (3**19 * 5 minutes is ~11,000 years).
+  MAX_RETRY_TIME = 30.days
+
   def calculate_retry_time(attempts, initial_period)
-    (3.0**(attempts + 1)) * initial_period
+    [(3.0**(attempts + 1)) * initial_period, MAX_RETRY_TIME].min
   end
 
 end

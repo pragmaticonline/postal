@@ -15,6 +15,11 @@ RSpec.describe HasLocking do
       expect(queued_message.calculate_retry_time(2, 5.minutes)).to eq 135.minutes
       expect(queued_message.calculate_retry_time(3, 5.minutes)).to eq 405.minutes
     end
+
+    it "caps the retry time so high attempt counts cannot overflow the datetime column" do
+      expect(queued_message.calculate_retry_time(19, 5.minutes)).to eq 30.days
+      expect(queued_message.calculate_retry_time(50, 5.minutes)).to eq 30.days
+    end
   end
 
   describe "#retry_later" do

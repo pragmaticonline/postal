@@ -561,9 +561,10 @@ module MessageDequeuer
           expect(message.reload.status).to eq "SoftFail"
         end
 
+        # Custom (mail-hel01): first retry is 3^(0+1) * 5 minutes = 15 minutes.
         it "updates the queued message with a new retry time" do
           Timecop.freeze do
-            retry_time = 5.minutes.from_now.change(usec: 0)
+            retry_time = 15.minutes.from_now.change(usec: 0)
             processor.process
             expect(queued_message.reload.retry_after).to eq retry_time
           end
