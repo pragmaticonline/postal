@@ -21,8 +21,9 @@ RSpec.describe TidyQueuedMessagesTask do
       expect { message.reload }.not_to raise_error
     end
 
-    it "does not destroy messages which where were locked less then the number of stale days" do
-      message = create(:queued_message, locked_at: 10.minutes.ago, locked_by: "test")
+    # Custom (mail-hel01): stale threshold is 5 minutes, not days.
+    it "does not destroy messages locked less than 5 minutes ago" do
+      message = create(:queued_message, locked_at: 4.minutes.ago, locked_by: "test")
       task.call
       expect { message.reload }.not_to raise_error
     end
